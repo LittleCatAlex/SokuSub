@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/overlay_root"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingStart="0dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp"
+    android:maxWidth="360dp">
+
+    <!-- BA Cyan vertical accent edge -->
+    <View
+        android:id="@+id/overlay_accent_bar"
+        android:layout_width="4dp"
+        android:layout_height="match_parent"
+        android:layout_marginEnd="10dp"
+        android:background="#72DAFF" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:maxWidth="336dp">
+
+        <!-- Drag mode handle strip -->
+        <LinearLayout
+            android:id="@+id/overlay_drag_header"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="4dp">
+
+            <TextView
+                android:id="@+id/overlay_drag_hint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=":: 拖曳調整位置 · 雙擊鎖定穿透"
+                android:textColor="#72DAFF"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Finalized subtitle lines (solid white, up to 2 recent utterances) -->
+        <TextView
+            android:id="@+id/overlay_final_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="4"
+            android:ellipsize="start"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:shadowColor="#CC000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="4"
+            android:lineSpacingExtra="2dp"
+            android:text="SokuSub 待命中…" />
+
+        <!-- Live partial subtitle (translucent) -->
+        <TextView
+            android:id="@+id/overlay_partial_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:maxLines="2"
+            android:ellipsize="start"
+            android:textColor="#CCEAF4FF"
+            android:textSize="15sp"
+            android:shadowColor="#AA000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:visibility="gone" />
+
+        <!-- Anti-blocking alert strip (shown when 4s zero PCM with non-zero media vol) -->
+        <LinearLayout
+            android:id="@+id/overlay_blocked_banner"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="6dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="來源 App 可能封鎖內錄"
+                android:textColor="#FFD340"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/overlay_switch_mic_btn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="#72DAFF"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
+                android:text="切麥克風"
+                android:textColor="#2D4664"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Compact Debug HUD strip -->
+        <TextView
+            android:id="@+id/overlay_debug_hud"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:fontFamily="monospace"
+            android:text="RTF 0.00 | ML 0ms | E2E 0ms | 待機 | 溫控:正常"
+            android:textColor="#B3FFFFFF"
+            android:textSize="10sp"
+            android:visibility="visible" />
+    </LinearLayout>
+</LinearLayout>
