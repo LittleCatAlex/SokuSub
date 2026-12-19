@@ -116,6 +116,7 @@ class VadOfflineAsrEngine(
             recognizer = OfflineRecognizer(assetManager = null, config = recConfig)
             windowFill = 0
             Log.i(TAG, "Initialized VadOfflineAsrEngine ($modelFiles), threads=$numThreads")
+            Unit
         }.onFailure { e ->
             Log.e(TAG, "Failed to initialize VadOfflineAsrEngine", e)
             releaseInternal()

@@ -101,6 +101,7 @@ class StreamingZipformerEngine(
             lastPartialText = ""
             utteranceStartMs = 0L
             Log.i(TAG, "Initialized StreamingZipformer with ${files.encoder.name}, threads=$numThreads")
+            Unit
         }.onFailure { e ->
             Log.e(TAG, "Failed to initialize StreamingZipformer", e)
             releaseInternal()

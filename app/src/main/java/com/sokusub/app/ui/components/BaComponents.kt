@@ -88,11 +88,9 @@ fun BaGeometricBackground(
         }.getOrDefault(true)
     }
 
-    val bandAlpha1: Float
-    val bandAlpha2: Float
-    if (animationsEnabled) {
+    val bandAlpha1: Float = if (animationsEnabled) {
         val transition = rememberInfiniteTransition(label = "ba_bg")
-        bandAlpha1 by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0.20f,
             targetValue = 0.50f,
             animationSpec = infiniteRepeatable(
@@ -100,12 +98,11 @@ fun BaGeometricBackground(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "band1"
-        )
-        bandAlpha2 = 0.70f - bandAlpha1
+        ).value
     } else {
-        bandAlpha1 = 0.30f
-        bandAlpha2 = 0.30f
+        0.30f
     }
+    val bandAlpha2: Float = if (animationsEnabled) 0.70f - bandAlpha1 else 0.30f
 
     Box(modifier = modifier.background(BaColors.CanvasBg)) {
         Canvas(modifier = Modifier.fillMaxSize()) {
