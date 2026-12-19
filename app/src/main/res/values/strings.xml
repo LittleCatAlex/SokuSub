@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">SokuSub</string>
+    <string name="notif_channel_name">即時翻譯服務</string>
+    <string name="notif_channel_desc">控制懸浮即時翻譯與麥克風／內錄模式</string>
+</resources>
