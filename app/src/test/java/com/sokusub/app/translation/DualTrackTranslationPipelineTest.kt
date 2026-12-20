@@ -199,4 +199,100 @@ class DualTrackTranslationPipelineTest {
 
         pipeline.stop()
     }
+
+    @Test
+    fun clauseBoundaryHeuristic_waitsOnJapaneseDanglingParticlesAndFlushesOnCompleteEndings() {
+        // Incomplete clauses / dangling particles -> wait
+        assertTrue(ClauseBoundaryHeuristic.shouldWaitForContinuation("今日はね、"))
+        assertTrue(ClauseBoundaryHeuristic.shouldWaitForContinuation("雨が降っているから"))
+        assertTrue(ClauseBoundaryHeuristic.shouldWaitForContinuation("今日は配信は"))
+        assertTrue(ClauseBoundaryHeuristic.shouldWaitForContinuation("短い"))
+        assertTrue(ClauseBoundaryHeuristic.shouldWaitForContinuation("I went home because"))
+
+        // Complete sentences / terminal punctuation -> flush immediately
+        assertFalse(ClauseBoundaryHeuristic.shouldWaitForContinuation("今日は配信しません"))
+        assertFalse(ClauseBoundaryHeuristic.shouldWaitForContinuation("ありがとう！"))
+        assertFalse(ClauseBoundaryHeuristic.shouldWaitForContinuation("そうです。"))
+        assertFalse(ClauseBoundaryHeuristic.shouldWaitForContinuation("また明日ね"))
+
+        // Joining CJK vs English
+        assertEquals("今日は配信しません", ClauseBoundaryHeuristic.joinFragments("今日は配信", "しません"))
+        assertEquals("I went home because it rained", ClauseBoundaryHeuristic.joinFragments("I went home because", "it rained"))
+    }
+
+    @Test
+    fun finalTrack_mergesIncompleteJapaneseFragmentsBeforeTranslating() = runTest {
+        val translator = FakeTranslator(delayMs = 10L)
+        val events = MutableSharedFlow<AsrEvent>(extraBufferCapacity = 16)
+        val pipeline = DualTrackTranslationPipeline(
+            translator = translator,
+            configProvider = {
+                TranslationConfig(
+                    targetLang = "zh",
+                    translatePartial = false,
+                    enableS2Twp = false,
+                    clauseMergeWindowMs = 800L,
+                    partialMinChars = 2
+                )
+            },
+            maxFinalLines = 2,
+            partialSampleMs = 220L,
+            clockMs = { testScheduler.currentTime }
+        )
+
+        pipeline.start(backgroundScope, events)
+        runCurrent()
+
+        // First fragment is short/incomplete ("今日は配信" = 5 chars)
+        events.tryEmit(AsrEvent("今日は配信", isFinal = true, captureTimestampMs = 0L))
+        advanceTimeBy(300L)
+        runCurrent()
+        // Must NOT have translated prematurely!
+        assertEquals(0, translator.calls.size)
+
+        // Completing clause arrives within the 800ms grace window
+        events.tryEmit(AsrEvent("しないよ！", isFinal = true, captureTimestampMs = 300L))
+        advanceTimeBy(50L)
+        runCurrent()
+
+        assertEquals(listOf("今日は配信しないよ！"), translator.calls)
+        assertEquals("TR:今日は配信しないよ！", pipeline.output.value.finalizedLines.last().translated)
+
+        pipeline.stop()
+    }
+
+    @Test
+    fun finalTrack_flushesPendingFragmentAfterGraceWindowTimeout() = runTest {
+        val translator = FakeTranslator(delayMs = 10L)
+        val events = MutableSharedFlow<AsrEvent>(extraBufferCapacity = 16)
+        val pipeline = DualTrackTranslationPipeline(
+            translator = translator,
+            configProvider = {
+                TranslationConfig(
+                    targetLang = "zh",
+                    translatePartial = false,
+                    enableS2Twp = false,
+                    clauseMergeWindowMs = 800L,
+                    partialMinChars = 2
+                )
+            },
+            clockMs = { testScheduler.currentTime }
+        )
+
+        pipeline.start(backgroundScope, events)
+        runCurrent()
+
+        events.tryEmit(AsrEvent("今日はね、", isFinal = true, captureTimestampMs = 0L))
+        advanceTimeBy(400L)
+        runCurrent()
+        assertEquals(0, translator.calls.size)
+
+        // After 800ms grace window with no continuation -> flush cleanly
+        advanceTimeBy(500L)
+        runCurrent()
+        assertEquals(listOf("今日はね、"), translator.calls)
+        assertEquals("TR:今日はね、", pipeline.output.value.finalizedLines.last().translated)
+
+        pipeline.stop()
+    }
 }
