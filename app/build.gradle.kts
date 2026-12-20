@@ -12,13 +12,13 @@ android {
         applicationId = "com.sokusub.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
-            // Strictly arm64-v8a to minimize APK footprint (Zenfone 8 & ROG Phone 6)
+            // Strictly arm64-v8a to minimize APK footprint
             abiFilters += listOf("arm64-v8a")
         }
     }
@@ -96,4 +96,5 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    testImplementation("org.json:json:20240303")
 }

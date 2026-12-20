@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2] - 2026-12-20
+### Added
+- **In-app GitHub Releases auto-update checker & APK installer (`AppUpdateManager`, `SemVerComparator`)**: automatically checks `releases/latest` on startup (toggleable), shows a Blue Archive update banner & dialog when a newer SemVer release is available, downloads the `arm64-v8a` APK into cache with progress & cancel, and triggers Android `FileProvider` package installation (`REQUEST_INSTALL_PACKAGES`).
+- **Optional read-only GitHub Token setting** in Settings for Private repositories (never hardcoded; `Authorization` header is strictly stripped on CDN redirects).
+
+### Changed
+- **Removed hardcoded device model names** from app UI strings and source comments (`ModelCatalog`, `SettingsScreen`, `VadOfflineAsrEngine`, `ThermalMonitor`, `app/build.gradle.kts`), replacing them with generic thermal/performance descriptions.
+
 ## [0.1.1] - 2026-12-20
 ### Fixed
 - **Model downloader HTTP 416 (`Range Not Satisfiable`) loop**: parses `Content-Range` on `416` responses; proceeds directly to extraction when the `.part` file already matches the remote file size (avoiding redundant 250 MB re-downloads), or deletes oversized/stale `.part` files and retries cleanly from byte 0.
