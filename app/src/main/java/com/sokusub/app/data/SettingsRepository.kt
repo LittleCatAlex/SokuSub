@@ -37,6 +37,8 @@ class SettingsRepository(private val context: Context) {
         val STREAMING_MODEL_DIR = stringPreferencesKey("streaming_model_dir")
         val OFFLINE_MODEL_DIR = stringPreferencesKey("offline_model_dir")
         val VAD_MODEL_PATH = stringPreferencesKey("vad_model_path")
+        val AUTO_CHECK_UPDATE = booleanPreferencesKey("auto_check_update")
+        val GITHUB_TOKEN = stringPreferencesKey("github_token")
         val GLOSSARY_JSON = stringPreferencesKey("glossary_json")
     }
 
@@ -62,7 +64,9 @@ class SettingsRepository(private val context: Context) {
             overlayY = prefs[Keys.OVERLAY_Y] ?: 180,
             streamingModelDir = prefs[Keys.STREAMING_MODEL_DIR] ?: "",
             offlineModelDir = prefs[Keys.OFFLINE_MODEL_DIR] ?: "",
-            vadModelPath = prefs[Keys.VAD_MODEL_PATH] ?: ""
+            vadModelPath = prefs[Keys.VAD_MODEL_PATH] ?: "",
+            autoCheckUpdate = prefs[Keys.AUTO_CHECK_UPDATE] ?: true,
+            githubToken = prefs[Keys.GITHUB_TOKEN] ?: ""
         )
     }
 
@@ -95,6 +99,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun updateStreamingModelDir(path: String) = edit { it[Keys.STREAMING_MODEL_DIR] = path }
     suspend fun updateOfflineModelDir(path: String) = edit { it[Keys.OFFLINE_MODEL_DIR] = path }
     suspend fun updateVadModelPath(path: String) = edit { it[Keys.VAD_MODEL_PATH] = path }
+    suspend fun updateAutoCheckUpdate(enabled: Boolean) = edit { it[Keys.AUTO_CHECK_UPDATE] = enabled }
+    suspend fun updateGithubToken(token: String) = edit { it[Keys.GITHUB_TOKEN] = token.trim() }
 
     suspend fun addGlossaryRule(source: String, target: String, stage: GlossaryStage) {
         val cleanSrc = source.trim()

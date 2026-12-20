@@ -28,6 +28,7 @@ import com.sokusub.app.ui.components.BaSlantedButton
 import com.sokusub.app.ui.components.BaSlantedCard
 import com.sokusub.app.ui.components.BaStatusChip
 import com.sokusub.app.ui.theme.BaColors
+import com.sokusub.app.update.UpdateState
 import java.util.Locale
 
 data class ReadinessStatus(
@@ -44,6 +45,8 @@ fun DashboardScreen(
     settings: AppSettings,
     serviceState: ServiceRuntimeState,
     readiness: ReadinessStatus,
+    updateState: UpdateState,
+    onOpenUpdateDialog: () -> Unit,
     onStartSystemAudio: () -> Unit,
     onStartMicMode: () -> Unit,
     onStopService: () -> Unit,
@@ -66,6 +69,86 @@ fun DashboardScreen(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Optional compact update banner when a newer release is detected
+        when (updateState) {
+            is UpdateState.Available -> {
+                BaFlatStripCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            BaSectionTag("發現新版本 ${updateState.release.tagName}")
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "點擊立即下載並安裝更新",
+                                color = BaColors.Muted,
+                                fontSize = 12.sp
+                            )
+                        }
+                        BaSlantedButton(
+                            text = "立即更新",
+                            onClick = onOpenUpdateDialog,
+                            fill = BaButtonFill.YELLOW,
+                            slantDegrees = 0f,
+                            minHeight = 36.dp
+                        )
+                    }
+                }
+            }
+
+            is UpdateState.Downloading -> {
+                BaFlatStripCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "正在下載更新 ${updateState.release.tagName}（${updateState.percent}%）",
+                            color = BaColors.Navy,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        BaSlantedButton(
+                            text = "檢視",
+                            onClick = onOpenUpdateDialog,
+                            fill = BaButtonFill.CYAN,
+                            slantDegrees = 0f,
+                            minHeight = 32.dp
+                        )
+                    }
+                }
+            }
+
+            is UpdateState.ReadyToInstall -> {
+                BaFlatStripCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "更新 ${updateState.release.tagName} 已就緒",
+                            color = BaColors.Navy,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        BaSlantedButton(
+                            text = "立即安裝",
+                            onClick = onOpenUpdateDialog,
+                            fill = BaButtonFill.YELLOW,
+                            slantDegrees = 0f,
+                            minHeight = 34.dp
+                        )
+                    }
+                }
+            }
+
+            else -> Unit
+        }
+
         // Hero slanted launch card
         BaSlantedCard {
             Row(

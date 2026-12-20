@@ -47,5 +47,7 @@ data class AppSettings(
     val overlayY: Int = 180,
     val streamingModelDir: String = "",
     val offlineModelDir: String = "",
-    val vadModelPath: String = ""
+    val vadModelPath: String = "",
+    val autoCheckUpdate: Boolean = true,
+    val githubToken: String = ""
 )

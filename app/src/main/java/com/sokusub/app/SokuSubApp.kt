@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.Context
 import com.sokusub.app.data.SettingsRepository
 import com.sokusub.app.model.ModelDownloader
+import com.sokusub.app.update.AppUpdateManager
 
 class SokuSubApp : Application() {
 
@@ -15,10 +16,14 @@ class SokuSubApp : Application() {
     lateinit var modelDownloader: ModelDownloader
         private set
 
+    lateinit var appUpdateManager: AppUpdateManager
+        private set
+
     override fun onCreate() {
         super.onCreate()
         settingsRepository = SettingsRepository(this)
         modelDownloader = ModelDownloader(this)
+        appUpdateManager = AppUpdateManager(this)
         createNotificationChannel()
     }
 

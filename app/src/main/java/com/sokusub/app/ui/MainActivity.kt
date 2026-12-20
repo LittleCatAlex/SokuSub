@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,8 +58,11 @@ import com.sokusub.app.service.LiveTranslateService
 import com.sokusub.app.service.ServiceController
 import com.sokusub.app.translation.MlKitTextTranslator
 import com.sokusub.app.ui.components.BaBottomNavBar
+import com.sokusub.app.ui.components.BaButtonFill
 import com.sokusub.app.ui.components.BaFourSymbolAccent
 import com.sokusub.app.ui.components.BaGeometricBackground
+import com.sokusub.app.ui.components.BaPopupDialog
+import com.sokusub.app.ui.components.BaSlantedButton
 import com.sokusub.app.ui.components.SokuTab
 import com.sokusub.app.ui.screens.DashboardScreen
 import com.sokusub.app.ui.screens.GlossaryScreen
@@ -65,15 +71,22 @@ import com.sokusub.app.ui.screens.ReadinessStatus
 import com.sokusub.app.ui.screens.SettingsScreen
 import com.sokusub.app.ui.theme.BaColors
 import com.sokusub.app.ui.theme.SokuSubTheme
+import com.sokusub.app.update.AppUpdateManager
+import com.sokusub.app.update.UpdateState
 import kotlinx.coroutines.launch
+import java.io.File
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
 
     private val app by lazy { application as SokuSubApp }
     private val settingsRepo by lazy { app.settingsRepository }
     private val modelDownloader by lazy { app.modelDownloader }
+    private val appUpdateManager by lazy { app.appUpdateManager }
 
     private var pendingImportSpec: ModelSpec? = null
+    private var pendingInstallApk: File? = null
+    private var autoCheckDone = false
     private var debugMessageState = mutableStateOf<String?>(null)
     private var permissionTick = mutableStateOf(0)
 
@@ -108,6 +121,16 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) {
         permissionTick.value++
+    }
+
+    private val installPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val apk = pendingInstallApk
+        pendingInstallApk = null
+        if (apk != null && apk.exists() && packageManager.canRequestPackageInstalls()) {
+            launchApkInstaller(apk)
+        }
     }
 
     private val importArchiveLauncher = registerForActivityResult(
@@ -184,8 +207,34 @@ class MainActivity : ComponentActivity() {
         val glossary by settingsRepo.glossaryFlow.collectAsState(initial = com.sokusub.app.data.DefaultGlossary.rules)
         val serviceState by ServiceController.state.collectAsState()
         val modelStates by modelDownloader.states.collectAsState()
+        val updateState by appUpdateManager.state.collectAsState()
         val tick by permissionTick
         val debugMsg by debugMessageState
+
+        var showUpdateDialog by remember { mutableStateOf(false) }
+
+        LaunchedEffect(settings.autoCheckUpdate, settings.githubToken) {
+            if (!autoCheckDone && settings.autoCheckUpdate) {
+                autoCheckDone = true
+                appUpdateManager.startCheckForUpdate(
+                    currentVersion = BuildConfig.VERSION_NAME,
+                    githubToken = settings.githubToken,
+                    silent = true
+                )
+            }
+        }
+
+        LaunchedEffect(updateState) {
+            when (val u = updateState) {
+                is UpdateState.Available -> if (!u.dismissed) showUpdateDialog = true
+                is UpdateState.Downloading -> showUpdateDialog = true
+                is UpdateState.ReadyToInstall -> {
+                    showUpdateDialog = true
+                    triggerApkInstall(u.apkFile)
+                }
+                else -> Unit
+            }
+        }
 
         var mlKitSrcReady by remember { mutableStateOf(false) }
         var mlKitDstReady by remember { mutableStateOf(false) }
@@ -287,6 +336,11 @@ class MainActivity : ComponentActivity() {
                             settings = settings,
                             serviceState = serviceState,
                             readiness = readiness,
+                            updateState = updateState,
+                            onOpenUpdateDialog = {
+                                appUpdateManager.reopenPrompt()
+                                showUpdateDialog = true
+                            },
                             onStartSystemAudio = { requestScreenCaptureAndStart() },
                             onStartMicMode = { startMicrophoneService() },
                             onStopService = { sendServiceAction(LiveTranslateService.ACTION_STOP) },
@@ -373,6 +427,27 @@ class MainActivity : ComponentActivity() {
                             onFontSizeChange = { scope.launch { settingsRepo.updateOverlayFontSize(it) } },
                             onBgAlphaChange = { scope.launch { settingsRepo.updateOverlayBgAlpha(it) } },
                             onClickThroughChange = { scope.launch { settingsRepo.updateOverlayClickThrough(it) } },
+                            updateState = updateState,
+                            onAutoCheckUpdateChange = { scope.launch { settingsRepo.updateAutoCheckUpdate(it) } },
+                            onGithubTokenSave = { token -> scope.launch { settingsRepo.updateGithubToken(token) } },
+                            onCheckUpdate = {
+                                appUpdateManager.startCheckForUpdate(
+                                    currentVersion = BuildConfig.VERSION_NAME,
+                                    githubToken = settings.githubToken,
+                                    silent = false
+                                )
+                            },
+                            onOpenUpdateAction = {
+                                when (val u = updateState) {
+                                    is UpdateState.Available -> {
+                                        appUpdateManager.reopenPrompt()
+                                        showUpdateDialog = true
+                                    }
+                                    is UpdateState.ReadyToInstall -> triggerApkInstall(u.apkFile)
+                                    else -> Unit
+                                }
+                            },
+                            onOpenReleasesPage = { openReleasesInBrowser() },
                             onStartMockSubtitles = {
                                 if (ensureOverlayAndMicForDebug()) {
                                     sendServiceAction(LiveTranslateService.ACTION_START_DEBUG_MOCK_SUBTITLES)
@@ -412,6 +487,193 @@ class MainActivity : ComponentActivity() {
                     onSelect = { selectedTab = it }
                 )
             }
+
+            if (showUpdateDialog) {
+                UpdatePromptDialog(
+                    updateState = updateState,
+                    onDismiss = {
+                        appUpdateManager.dismissPrompt()
+                        showUpdateDialog = false
+                    },
+                    onDownload = { release ->
+                        appUpdateManager.startDownloadUpdate(release, settings.githubToken)
+                    },
+                    onCancel = { appUpdateManager.cancelDownload() },
+                    onInstall = { apk -> triggerApkInstall(apk) },
+                    onOpenBrowser = { openReleasesInBrowser() }
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun UpdatePromptDialog(
+        updateState: UpdateState,
+        onDismiss: () -> Unit,
+        onDownload: (com.sokusub.app.update.ReleaseInfo) -> Unit,
+        onCancel: () -> Unit,
+        onInstall: (File) -> Unit,
+        onOpenBrowser: () -> Unit
+    ) {
+        when (updateState) {
+            is UpdateState.Available -> {
+                val r = updateState.release
+                val sizeMb = if (r.apkSizeBytes > 0L) {
+                    String.format(Locale.US, "（%.1f MB）", r.apkSizeBytes / (1024.0 * 1024.0))
+                } else {
+                    ""
+                }
+                BaPopupDialog(
+                    title = "發現新版本 ${r.tagName}",
+                    onDismiss = onDismiss,
+                    body = {
+                        Text(
+                            text = "目前版本：v${BuildConfig.VERSION_NAME} → 新版本：${r.tagName}$sizeMb",
+                            color = BaColors.Navy,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (r.notes.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(140.dp)
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                Text(
+                                    text = r.notes,
+                                    color = BaColors.SecondaryText,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    },
+                    footer = {
+                        BaSlantedButton(
+                            text = "稍後",
+                            onClick = onDismiss,
+                            fill = BaButtonFill.WHITE,
+                            slantDegrees = 0f,
+                            minHeight = 38.dp
+                        )
+                        if (r.apkAssetName != null) {
+                            BaSlantedButton(
+                                text = "下載並安裝",
+                                onClick = { onDownload(r) },
+                                fill = BaButtonFill.YELLOW,
+                                slantDegrees = 0f,
+                                minHeight = 38.dp
+                            )
+                        } else {
+                            BaSlantedButton(
+                                text = "開啟頁面",
+                                onClick = onOpenBrowser,
+                                fill = BaButtonFill.CYAN,
+                                slantDegrees = 0f,
+                                minHeight = 38.dp
+                            )
+                        }
+                    }
+                )
+            }
+
+            is UpdateState.Downloading -> {
+                val readMb = updateState.bytesRead / (1024.0 * 1024.0)
+                val totalMb = updateState.totalBytes / (1024.0 * 1024.0)
+                BaPopupDialog(
+                    title = "正在下載更新 ${updateState.release.tagName}",
+                    onDismiss = onDismiss,
+                    body = {
+                        LinearProgressIndicator(
+                            progress = { updateState.percent / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = BaColors.Cyan,
+                            trackColor = BaColors.LightBlue
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = String.format(Locale.US, "%.1f / %.1f MB (%d%%)", readMb, totalMb, updateState.percent),
+                            color = BaColors.Navy,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    footer = {
+                        BaSlantedButton(
+                            text = "背景繼續",
+                            onClick = onDismiss,
+                            fill = BaButtonFill.LIGHT_BLUE,
+                            slantDegrees = 0f,
+                            minHeight = 38.dp
+                        )
+                        BaSlantedButton(
+                            text = "取消下載",
+                            onClick = onCancel,
+                            fill = BaButtonFill.WHITE,
+                            slantDegrees = 0f,
+                            minHeight = 38.dp
+                        )
+                    }
+                )
+            }
+
+            is UpdateState.ReadyToInstall -> {
+                BaPopupDialog(
+                    title = "更新下載完成",
+                    onDismiss = onDismiss,
+                    body = {
+                        Text(
+                            text = "${updateState.release.tagName} 已準備就緒，請點擊「立即安裝」完成覆蓋更新。",
+                            color = BaColors.Navy,
+                            fontSize = 13.sp
+                        )
+                    },
+                    footer = {
+                        BaSlantedButton(
+                            text = "稍後",
+                            onClick = onDismiss,
+                            fill = BaButtonFill.WHITE,
+                            slantDegrees = 0f,
+                            minHeight = 38.dp
+                        )
+                        BaSlantedButton(
+                            text = "立即安裝",
+                            onClick = { onInstall(updateState.apkFile) },
+                            fill = BaButtonFill.YELLOW,
+                            slantDegrees = 0f,
+                            minHeight = 38.dp
+                        )
+                    }
+                )
+            }
+
+            else -> Unit
+        }
+    }
+
+    private fun triggerApkInstall(apkFile: File) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            pendingInstallApk = apkFile
+            val intent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:$packageName")
+            )
+            installPermissionLauncher.launch(intent)
+            return
+        }
+        launchApkInstaller(apkFile)
+    }
+
+    private fun launchApkInstaller(apkFile: File) {
+        runCatching {
+            startActivity(AppUpdateManager.buildInstallIntent(this, apkFile))
+        }
+    }
+
+    private fun openReleasesInBrowser() {
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppUpdateManager.RELEASES_PAGE_URL)))
         }
     }
 
