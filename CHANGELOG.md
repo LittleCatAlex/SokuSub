@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.3] - 2026-12-20
+### Added
+- **Configurable segmentation rhythm (`SegmentationPreset`)**: choose between **「語意準確」** (default — 0.75s trailing pause, 8.0s max utterance, 800ms clause-continuation merge window), **「平衡」** (0.55s pause, 550ms merge), and **「極速」** (0.35s pause, zero merge delay).
+- **Clause-boundary utterance coalescing (`ClauseBoundaryHeuristic`)**: briefly holds incomplete ASR segments ending in Japanese/English dangling particles, conjunctions, or short fragments (e.g., `は`, `が`, `を`, `に`, `で`, `て`, `から`, `けど`, `、`) to merge with the completing verb/negation before calling ML Kit, preventing inverted/broken SOV semantics.
+
+### Changed
+- **Default `translatePartial` changed to `false`**: shows live recognized original text while the speaker is talking, and translates accurately once the sentence completes (users can still toggle live partial translation on in Settings).
+- **Live ASR/pipeline reload**: changing `segmentationPreset` or `asrThreads` in Settings now reloads the active engine & pipeline immediately.
+
 ## [0.1.2] - 2026-12-20
 ### Added
 - **In-app GitHub Releases auto-update checker & APK installer (`AppUpdateManager`, `SemVerComparator`)**: automatically checks `releases/latest` on startup (toggleable), shows a Blue Archive update banner & dialog when a newer SemVer release is available, downloads the `arm64-v8a` APK into cache with progress & cancel, and triggers Android `FileProvider` package installation (`REQUEST_INSTALL_PACKAGES`).
