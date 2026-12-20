@@ -39,6 +39,7 @@ fun ModelsScreen(
     mlKitDownloading: Boolean,
     mlKitStatusMessage: String?,
     onDownloadModel: (ModelSpec, Boolean) -> Unit,
+    onCancelDownload: (ModelSpec) -> Unit,
     onDeleteModel: (ModelSpec) -> Unit,
     onImportArchive: (ModelSpec) -> Unit,
     onImportFolder: (ModelSpec) -> Unit,
@@ -197,15 +198,17 @@ fun ModelsScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
                 val busy = progress is ModelProgress.Downloading || progress is ModelProgress.Extracting
+                val isDownloading = progress is ModelProgress.Downloading
+                val isResume = progress is ModelProgress.Error && progress.hasPartialFile
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (progress !is ModelProgress.Ready) {
-                        val isResume = progress is ModelProgress.Error && progress.hasPartialFile
                         BaSlantedButton(
                             text = when {
-                                busy -> "處理中…"
+                                isDownloading -> "下載中…"
+                                busy -> "解壓中…"
                                 isResume -> "續傳下載"
                                 else -> "下載"
                             },
@@ -226,14 +229,36 @@ fun ModelsScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    if (isDownloading) {
+                        BaSlantedButton(
+                            text = "取消",
+                            onClick = { onCancelDownload(spec) },
+                            fill = BaButtonFill.WHITE,
+                            slantDegrees = 0f,
+                            minHeight = 38.dp,
+                            modifier = Modifier.weight(0.75f)
+                        )
+                    } else {
+                        BaSlantedButton(
+                            text = if (spec.isArchive) "匯入壓縮檔" else "匯入檔案",
+                            onClick = { onImportArchive(spec) },
+                            enabled = !busy,
+                            fill = BaButtonFill.LIGHT_BLUE,
+                            slantDegrees = 0f,
+                            minHeight = 38.dp,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                if (isResume && !busy) {
+                    Spacer(modifier = Modifier.height(6.dp))
                     BaSlantedButton(
-                        text = if (spec.isArchive) "匯入壓縮檔" else "匯入檔案",
-                        onClick = { onImportArchive(spec) },
-                        enabled = !busy,
+                        text = "清除暫存並重新下載",
+                        onClick = { onDownloadModel(spec, true) },
                         fill = BaButtonFill.LIGHT_BLUE,
                         slantDegrees = 0f,
-                        minHeight = 38.dp,
-                        modifier = Modifier.weight(1f)
+                        minHeight = 36.dp,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 if (spec.isArchive && !busy) {

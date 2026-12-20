@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.sokusub.app.BuildConfig
 import com.sokusub.app.R
 import com.sokusub.app.SokuSubApp
 import com.sokusub.app.model.ModelCatalog
@@ -254,7 +255,7 @@ class MainActivity : ComponentActivity() {
                             BaFourSymbolAccent()
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "OFFLINE v0.1",
+                                text = "OFFLINE v${BuildConfig.VERSION_NAME}",
                                 color = BaColors.Muted,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
@@ -309,7 +310,10 @@ class MainActivity : ComponentActivity() {
                             mlKitDownloading = mlKitDownloading,
                             mlKitStatusMessage = mlKitStatusMsg,
                             onDownloadModel = { spec, force ->
-                                scope.launch { modelDownloader.downloadAndInstall(spec, force) }
+                                modelDownloader.startDownload(spec, force)
+                            },
+                            onCancelDownload = { spec ->
+                                modelDownloader.cancelDownload(spec.id)
                             },
                             onDeleteModel = { spec -> modelDownloader.deleteModel(spec) },
                             onImportArchive = { spec ->
