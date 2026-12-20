@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.1] - 2026-12-20
+### Fixed
+- **Model downloader HTTP 416 (`Range Not Satisfiable`) loop**: parses `Content-Range` on `416` responses; proceeds directly to extraction when the `.part` file already matches the remote file size (avoiding redundant 250 MB re-downloads), or deletes oversized/stale `.part` files and retries cleanly from byte 0.
+- **Corrupt archive recovery**: deletes invalid `.part` files when `.tar.bz2` extraction or model validation fails so subsequent retries start cleanly.
+- **Lifecycle-safe downloads**: moved downloads to an app-scoped `SupervisorJob` scope inside `ModelDownloader` with per-model `ConcurrentHashMap` deduplication so tab switches or Activity recreation no longer cancel downloads/extraction mid-way.
+- **HTTP 206 resume safety**: validates `Content-Range` start offsets and seeks/truncates cleanly before appending.
+
+### Changed
+- **Models screen controls**: added a **「取消」** button during downloads and a **「清除暫存並重新下載」** button whenever a partial/failed `.part` file exists.
+- **Header version badge**: reads `BuildConfig.VERSION_NAME` dynamically instead of a hardcoded string.
+
 ## [0.1.0] - 2026-12-20
 ### Added
 - **Four-channel offline live translation pipeline** orchestrated by `LiveTranslateService` (`LifecycleService`), isolating audio capture, ASR decoding, ML Kit translation, and overlay rendering.
