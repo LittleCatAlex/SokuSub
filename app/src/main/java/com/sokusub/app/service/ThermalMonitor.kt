@@ -10,7 +10,7 @@ import java.util.concurrent.Executors
 
 /**
  * Monitors Android PowerManager thermal status and sustained high ASR RTF.
- * Protects ASUS Zenfone 8 (Snapdragon 888) and ROG Phone 6 during long streams.
+ * Helps prevent thermal throttling during long live-stream translation sessions.
  */
 class ThermalMonitor(
     context: Context,

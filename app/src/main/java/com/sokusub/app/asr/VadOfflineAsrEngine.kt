@@ -25,7 +25,7 @@ import java.io.File
 
 /**
  * Mode B: Low-heat Silero VAD + Offline ASR (SenseVoice Small INT8 or ReazonSpeech Zipformer).
- * Recommended fallback for ASUS Zenfone 8 (Snapdragon 888) under thermal throttling.
+ * Recommended fallback under thermal throttling or for compact devices.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class VadOfflineAsrEngine(

@@ -39,7 +39,7 @@ object ModelCatalog {
             archiveFileName = "sherpa-onnx-streaming-zipformer-ar_en_id_ja_ru_th_vi_zh-2025-02-10.tar.bz2",
             expectedSizeBytes = 259_067_783L,
             isArchive = true,
-            recommendedFor = "ROG Phone 6 / 預設低延遲"
+            recommendedFor = "預設低延遲"
         ),
         ModelSpec(
             id = SILERO_VAD_ID,
@@ -61,7 +61,7 @@ object ModelCatalog {
             archiveFileName = "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2",
             expectedSizeBytes = 165_783_878L,
             isArchive = true,
-            recommendedFor = "Zenfone 8 降頻／低發熱"
+            recommendedFor = "低發熱／省電備案"
         ),
         ModelSpec(
             id = REAZONSPEECH_JA_EN_ID,
