@@ -93,7 +93,6 @@ adb install -r SokuSub-v0.1.0-arm64-v8a-debug.apk
 
 ## 相關文件
 
-- [HANDOFF.md](HANDOFF.md) — 實機驗收步驟、自主工程決策、Debug HUD 判讀與已知限制
 - [CHANGELOG.md](CHANGELOG.md) — 版本變更紀錄
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — 第三方開源授權聲明
 - [LICENSE](LICENSE) — 本專案授權條款

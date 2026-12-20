@@ -16,6 +16,9 @@ app/libs/*.aar
 *.jks
 *.keystore
 
+# Local handoff notes
+HANDOFF.md
+
 # OS
 .DS_Store
 Thumbs.db
