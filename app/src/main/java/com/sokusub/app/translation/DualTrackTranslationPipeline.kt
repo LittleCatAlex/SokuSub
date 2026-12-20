@@ -11,6 +11,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,27 +22,32 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicLong
 
 data class TranslationConfig(
     val targetLang: String = "zh",
-    val translatePartial: Boolean = true,
+    val translatePartial: Boolean = false,
     val enableS2Twp: Boolean = true,
-    val glossaryRules: List<GlossaryRule> = emptyList()
+    val glossaryRules: List<GlossaryRule> = emptyList(),
+    val clauseMergeWindowMs: Long = 0L,
+    val partialMinChars: Int = 2
 )
 
 /**
- * Dual-track translation pipeline:
- * - Track 1 (Live Partial): filters <2 chars -> sample(220ms) -> distinctUntilChanged -> collectLatest
- *   so stale in-flight partial translations are cancelled immediately when new text arrives.
- * - Track 2 (Final): dedicated non-dropping Channel updating the latest 2 finalized subtitle lines.
+ * Dual-track translation pipeline with clause-aware utterance merging:
+ * - Track 1 (Live Partial): shows raw or sampled live text while speaking so users see instant feedback
+ *   without prematurely translating incomplete SOV clauses by default.
+ * - Track 2 (Final): briefly holds incomplete fragments (ending in particles/conjunctions or very short)
+ *   to merge with the completing clause before calling ML Kit, preventing inverted/broken semantics.
  */
 @OptIn(FlowPreview::class)
 class DualTrackTranslationPipeline(
     private val translator: TextTranslator,
     private val configProvider: () -> TranslationConfig,
     private val maxFinalLines: Int = 2,
-    private val partialSampleMs: Long = 220L,
+    private val partialSampleMs: Long = 350L,
     private val clockMs: () -> Long = { System.currentTimeMillis() }
 ) {
     private val _output = MutableStateFlow(TranslationOutputState())
@@ -52,6 +58,10 @@ class DualTrackTranslationPipeline(
         onBufferOverflow = BufferOverflow.SUSPEND
     )
     private val lineIdGen = AtomicLong(0L)
+    private val mergeMutex = Mutex()
+    private var pendingFinal: AsrEvent? = null
+    private var pendingFlushJob: Job? = null
+
     private var collectorJob: Job? = null
     private var partialJob: Job? = null
     private var finalJob: Job? = null
@@ -65,10 +75,62 @@ class DualTrackTranslationPipeline(
             asrEvents.collect { event ->
                 val cleanText = event.text.trim()
                 if (cleanText.isEmpty()) return@collect
-                if (event.isFinal) {
-                    finalChannel.send(event.copy(text = cleanText))
+                val cleaned = event.copy(text = cleanText)
+                val cfg = configProvider()
+
+                if (cleaned.isFinal) {
+                    val toFlushNow: AsrEvent? = mergeMutex.withLock {
+                        pendingFlushJob?.cancel()
+                        pendingFlushJob = null
+
+                        val prev = pendingFinal
+                        val merged = if (prev != null) {
+                            cleaned.copy(
+                                text = ClauseBoundaryHeuristic.joinFragments(prev.text, cleaned.text),
+                                captureTimestampMs = prev.captureTimestampMs
+                            )
+                        } else {
+                            cleaned
+                        }
+
+                        if (cfg.clauseMergeWindowMs > 0L &&
+                            ClauseBoundaryHeuristic.shouldWaitForContinuation(merged.text)
+                        ) {
+                            pendingFinal = merged
+                            partialSource.value = merged.copy(isFinal = false)
+                            pendingFlushJob = scope.launch {
+                                delay(cfg.clauseMergeWindowMs)
+                                flushPendingFinal()
+                            }
+                            null
+                        } else {
+                            pendingFinal = null
+                            merged
+                        }
+                    }
+                    if (toFlushNow != null) {
+                        finalChannel.send(toFlushNow)
+                    }
                 } else {
-                    partialSource.value = event.copy(text = cleanText)
+                    val displayPartial = mergeMutex.withLock {
+                        val prev = pendingFinal
+                        if (prev != null) {
+                            // Speaker resumed talking; extend safety flush timer
+                            pendingFlushJob?.cancel()
+                            val safetyWaitMs = (cfg.clauseMergeWindowMs * 2L).coerceAtLeast(1000L)
+                            pendingFlushJob = scope.launch {
+                                delay(safetyWaitMs)
+                                flushPendingFinal()
+                            }
+                            cleaned.copy(
+                                text = ClauseBoundaryHeuristic.joinFragments(prev.text, cleaned.text),
+                                captureTimestampMs = prev.captureTimestampMs
+                            )
+                        } else {
+                            cleaned
+                        }
+                    }
+                    partialSource.value = displayPartial
                 }
             }
         }
@@ -76,7 +138,9 @@ class DualTrackTranslationPipeline(
         // Live Partial Track
         partialJob = scope.launch {
             partialSource
-                .filter { it != null && it.text.length >= 2 }
+                .filter { evt ->
+                    evt != null && evt.text.length >= configProvider().partialMinChars
+                }
                 .sample(partialSampleMs)
                 .distinctUntilChanged { old, new -> old?.text == new?.text }
                 .collectLatest { event ->
@@ -149,6 +213,18 @@ class DualTrackTranslationPipeline(
         }
     }
 
+    private suspend fun flushPendingFinal() {
+        val toSend = mergeMutex.withLock {
+            val evt = pendingFinal
+            pendingFinal = null
+            pendingFlushJob = null
+            evt
+        }
+        if (toSend != null) {
+            finalChannel.send(toSend)
+        }
+    }
+
     private suspend fun runTranslationWithPostProcess(rawText: String, cfg: TranslationConfig): String {
         val preProcessed = GlossaryProcessor.apply(rawText, cfg.glossaryRules, GlossaryStage.PRE)
         val rawTranslated = translator.translate(preProcessed)
@@ -161,10 +237,16 @@ class DualTrackTranslationPipeline(
     }
 
     fun clear() {
+        pendingFlushJob?.cancel()
+        pendingFlushJob = null
+        pendingFinal = null
         _output.value = TranslationOutputState()
     }
 
     fun stop() {
+        pendingFlushJob?.cancel()
+        pendingFlushJob = null
+        pendingFinal = null
         collectorJob?.cancel()
         collectorJob = null
         partialJob?.cancel()

@@ -25,6 +25,7 @@ class SettingsRepository(private val context: Context) {
         val ASR_THREADS = intPreferencesKey("asr_threads")
         val SOURCE_LANG = stringPreferencesKey("source_lang")
         val TARGET_LANG = stringPreferencesKey("target_lang")
+        val SEGMENTATION_PRESET = stringPreferencesKey("segmentation_preset")
         val TRANSLATE_PARTIAL = booleanPreferencesKey("translate_partial")
         val ENABLE_S2TWP = booleanPreferencesKey("enable_s2twp")
         val AUTO_THERMAL_FALLBACK = booleanPreferencesKey("auto_thermal_fallback")
@@ -53,7 +54,10 @@ class SettingsRepository(private val context: Context) {
             asrThreads = (prefs[Keys.ASR_THREADS] ?: 2).coerceIn(2, 3),
             sourceLang = prefs[Keys.SOURCE_LANG] ?: "ja",
             targetLang = prefs[Keys.TARGET_LANG] ?: "zh",
-            translatePartial = prefs[Keys.TRANSLATE_PARTIAL] ?: true,
+            segmentationPreset = runCatching {
+                SegmentationPreset.valueOf(prefs[Keys.SEGMENTATION_PRESET] ?: SegmentationPreset.ACCURATE.name)
+            }.getOrDefault(SegmentationPreset.ACCURATE),
+            translatePartial = prefs[Keys.TRANSLATE_PARTIAL] ?: false,
             enableS2Twp = prefs[Keys.ENABLE_S2TWP] ?: true,
             autoThermalFallback = prefs[Keys.AUTO_THERMAL_FALLBACK] ?: true,
             showDebugHud = prefs[Keys.SHOW_DEBUG_HUD] ?: true,
@@ -84,6 +88,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun updateAsrThreads(threads: Int) = edit { it[Keys.ASR_THREADS] = threads.coerceIn(2, 3) }
     suspend fun updateSourceLang(lang: String) = edit { it[Keys.SOURCE_LANG] = lang }
     suspend fun updateTargetLang(lang: String) = edit { it[Keys.TARGET_LANG] = lang }
+    suspend fun updateSegmentationPreset(preset: SegmentationPreset) = edit { it[Keys.SEGMENTATION_PRESET] = preset.name }
     suspend fun updateTranslatePartial(enabled: Boolean) = edit { it[Keys.TRANSLATE_PARTIAL] = enabled }
     suspend fun updateEnableS2Twp(enabled: Boolean) = edit { it[Keys.ENABLE_S2TWP] = enabled }
     suspend fun updateAutoThermalFallback(enabled: Boolean) = edit { it[Keys.AUTO_THERMAL_FALLBACK] = enabled }

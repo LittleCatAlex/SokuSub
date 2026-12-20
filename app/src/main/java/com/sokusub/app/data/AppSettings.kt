@@ -10,6 +10,60 @@ enum class AudioSourceMode(val label: String, val shortLabel: String) {
     MICROPHONE("麥克風收音備案", "麥克風")
 }
 
+enum class SegmentationPreset(
+    val label: String,
+    val shortLabel: String,
+    val description: String,
+    val streamingRule1SilenceSec: Float,
+    val streamingRule2SilenceSec: Float,
+    val streamingRule3MaxSec: Float,
+    val vadMinSilenceSec: Float,
+    val vadMaxSpeechSec: Float,
+    val clauseMergeWindowMs: Long,
+    val partialMinChars: Int,
+    val partialSampleMs: Long
+) {
+    ACCURATE(
+        label = "語意準確（推薦日文）",
+        shortLabel = "語意準確",
+        description = "等句子講完再譯（停頓 0.75s + 助詞續接等待），大幅減少斷句錯譯",
+        streamingRule1SilenceSec = 2.4f,
+        streamingRule2SilenceSec = 0.75f,
+        streamingRule3MaxSec = 8.0f,
+        vadMinSilenceSec = 0.65f,
+        vadMaxSpeechSec = 7.0f,
+        clauseMergeWindowMs = 800L,
+        partialMinChars = 6,
+        partialSampleMs = 450L
+    ),
+    BALANCED(
+        label = "平衡模式",
+        shortLabel = "平衡",
+        description = "兼顧延遲與完整度（停頓 0.55s + 輕量續接）",
+        streamingRule1SilenceSec = 2.0f,
+        streamingRule2SilenceSec = 0.55f,
+        streamingRule3MaxSec = 6.5f,
+        vadMinSilenceSec = 0.45f,
+        vadMaxSpeechSec = 5.0f,
+        clauseMergeWindowMs = 550L,
+        partialMinChars = 5,
+        partialSampleMs = 350L
+    ),
+    FAST(
+        label = "極速低延遲",
+        shortLabel = "極速",
+        description = "最激進斷句（停頓 0.35s），追求極致即時但較易半句直譯",
+        streamingRule1SilenceSec = 1.8f,
+        streamingRule2SilenceSec = 0.35f,
+        streamingRule3MaxSec = 4.5f,
+        vadMinSilenceSec = 0.25f,
+        vadMaxSpeechSec = 3.0f,
+        clauseMergeWindowMs = 0L,
+        partialMinChars = 2,
+        partialSampleMs = 220L
+    )
+}
+
 data class LanguageOption(
     val code: String,
     val displayName: String
@@ -36,7 +90,8 @@ data class AppSettings(
     val asrThreads: Int = 2,
     val sourceLang: String = "ja",
     val targetLang: String = "zh",
-    val translatePartial: Boolean = true,
+    val segmentationPreset: SegmentationPreset = SegmentationPreset.ACCURATE,
+    val translatePartial: Boolean = false,
     val enableS2Twp: Boolean = true,
     val autoThermalFallback: Boolean = true,
     val showDebugHud: Boolean = true,

@@ -166,13 +166,21 @@ class LiveTranslateService : LifecycleService() {
                 settingsRepo.settingsFlow.collect { newSettings ->
                     val prev = currentSettings
                     currentSettings = newSettings
-                    if (newSettings.sourceLang != prev.sourceLang || newSettings.targetLang != prev.targetLang) {
+                    if (newSettings.sourceLang != prev.sourceLang ||
+                        newSettings.targetLang != prev.targetLang ||
+                        newSettings.segmentationPreset != prev.segmentationPreset
+                    ) {
                         if (ServiceController.state.value.isRunning) {
                             rebuildTranslatorAndPipeline()
                         }
                     }
-                    if (newSettings.asrMode != prev.asrMode && ServiceController.state.value.isRunning) {
-                        switchAsrEngine(newSettings.asrMode)
+                    if (newSettings.asrMode != prev.asrMode ||
+                        newSettings.asrThreads != prev.asrThreads ||
+                        newSettings.segmentationPreset != prev.segmentationPreset
+                    ) {
+                        if (ServiceController.state.value.isRunning) {
+                            switchAsrEngine(newSettings.asrMode)
+                        }
                     }
                     pushUiSnapshot()
                 }
@@ -373,9 +381,12 @@ class LiveTranslateService : LifecycleService() {
                     targetLang = currentSettings.targetLang,
                     translatePartial = currentSettings.translatePartial,
                     enableS2Twp = currentSettings.enableS2Twp,
-                    glossaryRules = currentGlossary
+                    glossaryRules = currentGlossary,
+                    clauseMergeWindowMs = currentSettings.segmentationPreset.clauseMergeWindowMs,
+                    partialMinChars = currentSettings.segmentationPreset.partialMinChars
                 )
-            }
+            },
+            partialSampleMs = currentSettings.segmentationPreset.partialSampleMs
         )
         translationPipeline = pipeline
 
@@ -403,7 +414,11 @@ class LiveTranslateService : LifecycleService() {
                     ModelCatalog.STREAMING_ZIPFORMER_ID,
                     currentSettings.streamingModelDir
                 )
-                StreamingZipformerEngine(dir, currentSettings.asrThreads)
+                StreamingZipformerEngine(
+                    modelDir = dir,
+                    numThreads = currentSettings.asrThreads,
+                    preset = currentSettings.segmentationPreset
+                )
             }
 
             AsrMode.VAD_OFFLINE_SENSEVOICE -> {
@@ -420,7 +435,8 @@ class LiveTranslateService : LifecycleService() {
                     offlineModelDir = offlineDir,
                     vadModelFile = vadFile,
                     languageHint = currentSettings.sourceLang,
-                    numThreads = currentSettings.asrThreads
+                    numThreads = currentSettings.asrThreads,
+                    preset = currentSettings.segmentationPreset
                 )
             }
         }

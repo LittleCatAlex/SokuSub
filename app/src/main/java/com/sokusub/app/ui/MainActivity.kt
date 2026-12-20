@@ -420,6 +420,7 @@ class MainActivity : ComponentActivity() {
                             onThreadsChange = { scope.launch { settingsRepo.updateAsrThreads(it) } },
                             onSourceLangChange = { scope.launch { settingsRepo.updateSourceLang(it) } },
                             onTargetLangChange = { scope.launch { settingsRepo.updateTargetLang(it) } },
+                            onSegmentationPresetChange = { scope.launch { settingsRepo.updateSegmentationPreset(it) } },
                             onTranslatePartialChange = { scope.launch { settingsRepo.updateTranslatePartial(it) } },
                             onS2TwpChange = { scope.launch { settingsRepo.updateEnableS2Twp(it) } },
                             onAutoThermalFallbackChange = { scope.launch { settingsRepo.updateAutoThermalFallback(it) } },

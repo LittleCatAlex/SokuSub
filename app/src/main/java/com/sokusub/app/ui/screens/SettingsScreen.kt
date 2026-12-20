@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.sokusub.app.BuildConfig
 import com.sokusub.app.data.AppSettings
 import com.sokusub.app.data.AsrMode
+import com.sokusub.app.data.SegmentationPreset
 import com.sokusub.app.data.SupportedLanguages
 import com.sokusub.app.ui.components.BaButtonFill
 import com.sokusub.app.ui.components.BaFlatStripCard
@@ -49,6 +50,7 @@ fun SettingsScreen(
     onThreadsChange: (Int) -> Unit,
     onSourceLangChange: (String) -> Unit,
     onTargetLangChange: (String) -> Unit,
+    onSegmentationPresetChange: (SegmentationPreset) -> Unit,
     onTranslatePartialChange: (Boolean) -> Unit,
     onS2TwpChange: (Boolean) -> Unit,
     onAutoThermalFallbackChange: (Boolean) -> Unit,
@@ -160,10 +162,31 @@ fun SettingsScreen(
                     )
                 }
             }
+            Spacer(modifier = Modifier.height(10.dp))
+            Text("斷句與翻譯節奏", color = BaColors.Navy, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SegmentationPreset.entries.forEach { preset ->
+                    BaSlantedButton(
+                        text = preset.shortLabel,
+                        onClick = { onSegmentationPresetChange(preset) },
+                        fill = if (settings.segmentationPreset == preset) BaButtonFill.YELLOW else BaButtonFill.LIGHT_BLUE,
+                        slantDegrees = 0f,
+                        minHeight = 36.dp,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = settings.segmentationPreset.description,
+                color = BaColors.Muted,
+                fontSize = 11.sp
+            )
             Spacer(modifier = Modifier.height(8.dp))
             ToggleRow(
                 title = "暫態即時顯示翻譯",
-                subtitle = "關閉時，未定稿句僅顯示辨識原文以降低負載",
+                subtitle = "預設關閉：講話時先顯示原文、句尾定稿後再翻譯（語意最準）；開啟則邊講邊譯",
                 checked = settings.translatePartial,
                 onCheckedChange = onTranslatePartialChange
             )

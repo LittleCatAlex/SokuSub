@@ -13,6 +13,7 @@ import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
 import com.sokusub.app.audio.PcmAudioProcessor
 import com.sokusub.app.data.AsrMode
+import com.sokusub.app.data.SegmentationPreset
 import com.sokusub.app.domain.AsrEvent
 import com.sokusub.app.domain.AudioChunk
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +33,8 @@ class VadOfflineAsrEngine(
     private val offlineModelDir: File,
     private val vadModelFile: File,
     private val languageHint: String = "ja",
-    private val numThreads: Int = 2
+    private val numThreads: Int = 2,
+    private val preset: SegmentationPreset = SegmentationPreset.ACCURATE
 ) : AsrEngine {
 
     override val mode: AsrMode = AsrMode.VAD_OFFLINE_SENSEVOICE
@@ -66,10 +68,10 @@ class VadOfflineAsrEngine(
                 sileroVadModelConfig = SileroVadModelConfig(
                     model = vadFile.absolutePath,
                     threshold = 0.5f,
-                    minSilenceDuration = 0.25f,
+                    minSilenceDuration = preset.vadMinSilenceSec,
                     minSpeechDuration = 0.15f,
                     windowSize = VAD_WINDOW_SIZE,
-                    maxSpeechDuration = 3.0f
+                    maxSpeechDuration = preset.vadMaxSpeechSec
                 ),
                 sampleRate = PcmAudioProcessor.SAMPLE_RATE,
                 numThreads = 1,
@@ -115,7 +117,7 @@ class VadOfflineAsrEngine(
             vad = Vad(assetManager = null, config = vadConfig)
             recognizer = OfflineRecognizer(assetManager = null, config = recConfig)
             windowFill = 0
-            Log.i(TAG, "Initialized VadOfflineAsrEngine ($modelFiles), threads=$numThreads")
+            Log.i(TAG, "Initialized VadOfflineAsrEngine ($modelFiles), threads=$numThreads, preset=${preset.name}")
             Unit
         }.onFailure { e ->
             Log.e(TAG, "Failed to initialize VadOfflineAsrEngine", e)

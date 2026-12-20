@@ -12,6 +12,7 @@ import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import com.sokusub.app.audio.PcmAudioProcessor
 import com.sokusub.app.data.AsrMode
+import com.sokusub.app.data.SegmentationPreset
 import com.sokusub.app.domain.AsrEvent
 import com.sokusub.app.domain.AudioChunk
 import kotlinx.coroutines.Dispatchers
@@ -23,15 +24,14 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Mode A: Ultra-low-latency streaming Zipformer recognizer with aggressive endpointing.
- * - rule1: 1.8s trailing silence (even without speech)
- * - rule2: 0.35s trailing silence after non-silence speech -> finalize rapidly
- * - rule3: 4.5s max utterance length -> force cut to avoid unbounded latency
+ * Mode A: Streaming Zipformer recognizer with configurable endpointing preset.
+ * Defaults to ACCURATE to avoid cutting Japanese SOV sentences mid-clause.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class StreamingZipformerEngine(
     private val modelDir: File,
-    private val numThreads: Int = 2
+    private val numThreads: Int = 2,
+    private val preset: SegmentationPreset = SegmentationPreset.ACCURATE
 ) : AsrEngine {
 
     override val mode: AsrMode = AsrMode.STREAMING_ZIPFORMER
@@ -69,18 +69,18 @@ class StreamingZipformerEngine(
             val endpointConfig = EndpointConfig(
                 rule1 = EndpointRule(
                     mustContainNonSilence = false,
-                    minTrailingSilence = 1.8f,
+                    minTrailingSilence = preset.streamingRule1SilenceSec,
                     minUtteranceLength = 0f
                 ),
                 rule2 = EndpointRule(
                     mustContainNonSilence = true,
-                    minTrailingSilence = 0.35f,
+                    minTrailingSilence = preset.streamingRule2SilenceSec,
                     minUtteranceLength = 0f
                 ),
                 rule3 = EndpointRule(
                     mustContainNonSilence = false,
                     minTrailingSilence = 0f,
-                    minUtteranceLength = 4.5f
+                    minUtteranceLength = preset.streamingRule3MaxSec
                 )
             )
 
@@ -100,7 +100,7 @@ class StreamingZipformerEngine(
             stream = rec.createStream("")
             lastPartialText = ""
             utteranceStartMs = 0L
-            Log.i(TAG, "Initialized StreamingZipformer with ${files.encoder.name}, threads=$numThreads")
+            Log.i(TAG, "Initialized StreamingZipformer with ${files.encoder.name}, threads=$numThreads, preset=${preset.name}")
             Unit
         }.onFailure { e ->
             Log.e(TAG, "Failed to initialize StreamingZipformer", e)
